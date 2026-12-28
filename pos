@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#4338ca">
+    <title>POS Điện Thoại - Quản Lý Hàng Hóa & Bán Hàng</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        body {
+            -webkit-tap-highlight-color: transparent;
+            padding-bottom: calc(80px + var(--safe-bottom));
+        }
+        button, a, input, select {
+            touch-action: manipulation;
+        }
+        @media (max-width: 767px) {
+            input, select, textarea {
+                font-size: 16px !important;
+            }
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @media print {
+            body { padding-bottom: 0 !important; background: #fff !important; }
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                max-width: 80mm;
+                margin: 0 auto;
+                padding: 8px;
+                box-shadow: none !important;
+            }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+    <!-- Header cố định trên điện thoại -->
+    <header class="bg-indigo-700 text-white sticky top-0 z-30 shadow-sm no-print">
+        <div class="max-w-6xl mx-auto px-3.5 h-14 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-amber-300 text-indigo-950 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-store text-sm"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="font-bold text-base leading-tight truncate">POS Quản Lý Bán Hàng</h1>
+                    <p id="header-subtitle" class="text-[11px] text-indigo-200 truncate">Bán hàng • Giá bảng</p>
+                </div>
+            </div>
+            <button onclick="openCustomerSheet()" class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-800 active:bg-indigo-900 border border-indigo-400/40 text-xs font-semibold">
+                <i class="fa-solid fa-tag text-amber-300"></i>
+                <span id="header-price-pill" class="max-w-[115px] truncate">Giá bảng</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-3.5 pt-3 no-print">
+
+        <!-- Thống kê nhanh trên cùng -->
+        <div class="flex md:grid md:grid-cols-3 gap-2.5 overflow-x-auto no-scrollbar pb-1 mb-3">
+            <div class="min-w-[155px] flex-1 bg-white rounded-2xl p-3 border border-slate-200/80 shadow-xs">
+                <div class="flex items-center justify-between text-[11px] font-medium text-slate-500">
+                    <span>Doanh thu hôm nay</span>
+                    <i class="fa-solid fa-wallet text-blue-500"></i>
+                </div>
+                <div id="stat-revenue" class="text-lg font-extrabold text-slate-900 mt-1">0 ₫</div>
+            </div>
+            <div class="min-w-[155px] flex-1 bg-white rounded-2xl p-3 border border-slate-200/80 shadow-xs">
+                <div class="flex items-center justify-between text-[11px] font-medium text-slate-500">
+                    <span>Lợi nhuận hôm nay</span>
+                    <i class="fa-solid fa-sack-dollar text-emerald-500"></i>
+                </div>
+                <div id="stat-profit" class="text-lg font-extrabold text-emerald-600 mt-1">0 ₫</div>
+            </div>
+            <div class="min-w-[130px] flex-1 bg-white rounded-2xl p-3 border border-slate-200/80 shadow-xs">
+                <div class="flex items-center justify-between text-[11px] font-medium text-slate-500">
+                    <span>Tổng đơn hôm nay</span>
+                    <i class="fa-solid fa-receipt text-amber-500"></i>
+                </div>
+                <div id="stat-orders" class="text-lg font-extrabold text-slate-900 mt-1">0 đơn</div>
+            </div>
+        </div>
+
+        <!-- ==================== TAB 1: BÁN HÀNG ==================== -->
+        <section id="section-pos" class="tab-section space-y-3">
+            <div class="bg-white p-2.5 rounded-2xl shadow-xs border border-slate-200/80 flex gap-2">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-sm"></i>
+                    <input type="text" id="pos-search-product" oninput="renderPosProducts()"
+                        placeholder="Tìm mã hoặc tên sản phẩm..."
+                        class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <button onclick="openCustomerSheet()" class="px-3.5 py-2 bg-indigo-50 text-indigo-700 font-semibold rounded-xl text-sm shrink-0 active:bg-indigo-100">
+                    <i class="fa-solid fa-user-tag mr-1"></i>Khách
+                </button>
+            </div>
+
+            <div id="pos-product-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </section>
+
+        <!-- ==================== TAB 2: KHO HÀNG ==================== -->
+        <section id="section-inventory" class="tab-section hidden space-y-3">
+            <div class="bg-white p-3 rounded-2xl shadow-xs border border-slate-200/80 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <h2 class="font-bold text-base text-slate-900">Quản lý kho hàng</h2>
+                        <p class="text-[11px] text-slate-500">
+                            Cảnh báo đỏ: <span class="text-red-600 font-semibold">Date &lt; 60 ngày</span> hoặc <span class="text-red-600 font-semibold">Tồn &lt; 5</span>
+                        </p>
+                    </div>
+                    <button onclick="openProductModal()" class="px-3.5 py-2 bg-indigo-600 active:bg-indigo-700 text-white text-sm font-semibold rounded-xl shrink-0">
+                        <i class="fa-solid fa-plus mr-1"></i>Thêm SP
+                    </button>
+                </div>
+                <div class="relative">
+                    <i class="fa-solid fa-search absolute left-3 top-3 text-slate-400 text-sm"></i>
+                    <input type="text" id="inv-search" oninput="renderInventory()"
+                        placeholder="Tìm theo mã hoặc tên sản phẩm..."
+                        class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+
+            <!-- Danh sách thẻ trên điện thoại -->
+            <div id="inventory-mobile-list" class="space-y-2.5 md:hidden"></div>
+
+            <!-- Bảng trên màn hình lớn -->
+            <div class="hidden md:block bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                            <th class="px-4 py-3">Mã SP</th>
+                            <th class="px-4 py-3">Tên sản phẩm</th>
+                            <th class="px-4 py-3">ĐVT</th>
+                            <th class="px-4 py-3 text-right">Giá nhập</th>
+                            <th class="px-4 py-3 text-right">Giá bảng</th>
+                            <th class="px-4 py-3 text-center">Tồn kho</th>
+                            <th class="px-4 py-3 text-center">Date</th>
+                            <th class="px-4 py-3 text-center">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventory-table-body" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: KHÁCH HÀNG & BẢNG GIÁ ==================== -->
+        <section id="section-customers" class="tab-section hidden space-y-3">
+            <div class="bg-white p-3 rounded-2xl shadow-xs border border-slate-200/80 flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="font-bold text-base text-slate-900">Khách hàng & Bảng giá</h2>
+                    <p class="text-[11px] text-slate-500">Mặc định dùng <b>Giá bảng</b>. Có thể gán bảng giá riêng theo từng khách.</p>
+                </div>
+                <button onclick="openCustomerModal()" class="px-3.5 py-2 bg-indigo-600 active:bg-indigo-700 text-white text-sm font-semibold rounded-xl shrink-0">
+                    <i class="fa-solid fa-user-plus mr-1"></i>Thêm
+                </button>
+            </div>
+            <div id="customer-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+        </section>
+
+        <!-- ==================== TAB 4: BÁO CÁO & LỊCH SỬ ==================== -->
+        <section id="section-reports" class="tab-section hidden space-y-3">
+            <div class="bg-white p-3 rounded-2xl shadow-xs border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-bold text-base text-slate-900">Lịch sử hóa đơn đã bán</h2>
+                <div class="flex flex-wrap gap-1.5">
+                    <button onclick="exportBackupJSON()" class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold">
+                        <i class="fa-solid fa-download mr-1"></i>Sao lưu
+                    </button>
+                    <label class="px-2.5 py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-xl text-xs font-semibold cursor-pointer">
+                        <i class="fa-solid fa-upload mr-1"></i>Khôi phục
+                        <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                    </label>
+                    <button onclick="resetDemoData()" class="px-2.5 py-1.5 bg-red-50 text-red-600 border border-red-200 rounded-xl text-xs font-semibold">
+                        <i class="fa-solid fa-rotate mr-1"></i>Mẫu
+                    </button>
+                </div>
+            </div>
+            <div id="orders-list" class="space-y-2.5"></div>
+        </section>
+    </main>
+
+    <!-- Thanh Giỏ hàng nổi cố định ở đáy (tab Bán hàng) -->
+    <div id="floating-cart-bar" class="fixed left-0 right-0 z-30 px-3.5 no-print" style="bottom: calc(64px + var(--safe-bottom));">
+        <button onclick="openCartSheet()" class="w-full max-w-6xl mx-auto bg-slate-900 active:bg-slate-800 text-white rounded-2xl px-4 py-3 shadow-xl flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="relative w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-cart-shopping text-sm"></i>
+                    <span id="cart-badge-count" class="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold flex items-center justify-center">0</span>
+                </div>
+                <div class="text-left min-w-0">
+                    <div class="text-xs text-slate-300 truncate" id="cart-bar-customer">Khách lẻ • Giá bảng</div>
+                    <div class="text-base font-extrabold leading-tight" id="cart-bar-total">0 ₫</div>
+                </div>
+            </div>
+            <div class="inline-flex items-center gap-1.5 bg-indigo-600 px-3.5 py-2 rounded-xl text-sm font-bold shrink-0">
+                <span>Giỏ hàng</span>
+                <i class="fa-solid fa-chevron-up text-xs"></i>
+            </div>
+        </button>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 no-print" style="padding-bottom: var(--safe-bottom);">
+        <div class="max-w-6xl mx-auto grid grid-cols-4 h-16">
+            <button onclick="switchTab('pos')" id="nav-pos" class="bottom-nav-btn flex flex-col items-center justify-center text-indigo-600 font-semibold text-[11px]">
+                <i class="fa-solid fa-cash-register text-lg mb-0.5"></i>
+                <span>Bán hàng</span>
+            </button>
+            <button onclick="switchTab('inventory')" id="nav-inventory" class="bottom-nav-btn flex flex-col items-center justify-center text-slate-500 font-medium text-[11px]">
+                <i class="fa-solid fa-boxes-stacked text-lg mb-0.5"></i>
+                <span>Kho</span>
+            </button>
+            <button onclick="switchTab('customers')" id="nav-customers" class="bottom-nav-btn flex flex-col items-center justify-center text-slate-500 font-medium text-[11px]">
+                <i class="fa-solid fa-users text-lg mb-0.5"></i>
+                <span>Bảng giá</span>
+            </button>
+            <button onclick="switchTab('reports')" id="nav-reports" class="bottom-nav-btn flex flex-col items-center justify-center text-slate-500 font-medium text-[11px]">
+                <i class="fa-solid fa-clock-rotate-left text-lg mb-0.5"></i>
+                <span>Lịch sử</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ==================== SHEET: GIỎ HÀNG & THANH TOÁN ==================== -->
+    <div id="cart-sheet" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center no-print" onclick="if(event.target===this)closeCartSheet()">
+        <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h3 class="font-bold text-base text-slate-900">Giỏ hàng & Thanh toán</h3>
+                    <p id="sheet-customer-info" class="text-xs text-indigo-600 font-medium">Khách lẻ • Giá bảng (Mặc định)</p>
+                </div>
+                <button onclick="closeCartSheet()" class="w-9 h-9 rounded-full bg-slate-200/70 text-slate-700 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div id="pos-cart-items" class="p-4 flex-1 overflow-y-auto divide-y divide-slate-100"></div>
+            <div class="p-4 bg-slate-50 border-t border-slate-200 space-y-2.5" style="padding-bottom: calc(16px + var(--safe-bottom));">
+                <div class="flex justify-between text-sm text-slate-600">
+                    <span>Tổng tiền hàng</span>
+                    <span id="cart-subtotal" class="font-semibold text-slate-900">0 ₫</span>
+                </div>
+                <div class="flex items-center justify-between text-sm text-slate-600">
+                    <span>Giảm giá (VNĐ)</span>
+                    <input type="number" id="cart-discount" value="0" min="0" inputmode="numeric" oninput="updateCartTotals()"
+                        class="w-36 px-3 py-1.5 text-right bg-white border border-slate-300 rounded-xl font-bold outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="flex justify-between text-lg font-extrabold text-indigo-700 pt-2 border-t border-slate-200">
+                    <span>Khách cần trả</span>
+                    <span id="cart-total">0 ₫</span>
+                </div>
+                <button onclick="checkout()" class="w-full py-3.5 bg-indigo-600 active:bg-indigo-700 text-white font-bold rounded-2xl shadow-md text-base flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-check-circle"></i>
+                    <span>Thanh toán</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SHEET: CHỌN KHÁCH HÀNG / BẢNG GIÁ ==================== -->
+    <div id="customer-sheet" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center no-print" onclick="if(event.target===this)closeCustomerSheet()">
+        <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl max-h-[82vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="p-4 border-b border-slate-200 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-base text-slate-900">Chọn khách hàng / Bảng giá</h3>
+                    <button onclick="closeCustomerSheet()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <input type="text" id="sheet-customer-search" oninput="renderCustomerSheetList()" placeholder="Tìm tên hoặc mã khách hàng..."
+                    class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div id="sheet-customer-list" class="p-3 overflow-y-auto space-y-2" style="padding-bottom: calc(16px + var(--safe-bottom));"></div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: THÊM / SỬA SẢN PHẨM ==================== -->
+    <div id="product-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center no-print" onclick="if(event.target===this)closeProductModal()">
+        <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
+            <div class="px-4 py-3.5 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                <h3 id="product-modal-title" class="font-bold text-base text-slate-900">Thêm sản phẩm</h3>
+                <button onclick="closeProductModal()" class="w-8 h-8 rounded-full bg-slate-200/70 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="product-form" onsubmit="saveProduct(event)" class="p-4 overflow-y-auto space-y-3" style="padding-bottom: calc(16px + var(--safe-bottom));">
+                <input type="hidden" id="prod-edit-index">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Mã SP *</label>
+                        <input type="text" id="prod-code" required class="w-full px-3 py-2 border border-slate-300 rounded-xl uppercase" placeholder="SP006">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Đơn vị tính *</label>
+                        <input type="text" id="prod-unit" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="cái, hộp, kg">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tên sản phẩm *</label>
+                    <input type="text" id="prod-name" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="Nhập tên sản phẩm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Giá nhập *</label>
+                        <input type="number" id="prod-cost" required min="0" inputmode="numeric" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Giá bán (Giá bảng) *</label>
+                        <input type="number" id="prod-price" required min="0" inputmode="numeric" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Số lượng tồn kho *</label>
+                        <input type="number" id="prod-stock" required min="0" inputmode="numeric" class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Date (HSD) *</label>
+                        <input type="date" id="prod-expiry" required class="w-full px-3 py-2 border border-slate-300 rounded-xl">
+                    </div>
+                </div>
+                <div class="flex gap-2.5 pt-2">
+                    <button type="button" onclick="closeProductModal()" class="flex-1 py-3 bg-slate-100 text-slate-700 font-semibold rounded-xl">Hủy</button>
+                    <button type="submit" class="flex-1 py-3 bg-indigo-600 text-white font-bold rounded-xl">Lưu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: THÊM KHÁCH HÀNG ==================== -->
+    <div id="customer-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-end sm:items-center justify-center no-print" onclick="if(event.target===this)closeCustomerModal()">
+        <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
+            <div class="px-4 py-3.5 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                <h3 class="font-bold text-base text-slate-900">Thêm Khách & Bảng giá</h3>
+                <button onclick="closeCustomerModal()" class="w-8 h-8 rounded-full bg-slate-200/70 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="customer-form" onsubmit="saveCustomer(event)" class="p-4 space-y-3" style="padding-bottom: calc(16px + var(--safe-bottom));">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Mã KH *</label>
+                        <input type="text" id="cust-code" required class="w-full px-3 py-2 border border-slate-300 rounded-xl uppercase" placeholder="KH004">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">% So với Giá bảng *</label>
+                        <input type="number" id="cust-discount-percent" required inputmode="numeric" class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="-10">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tên khách hàng *</label>
+                    <input type="text" id="cust-name" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="Tạp hóa Minh Anh">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Tên bảng giá *</label>
+                    <input type="text" id="cust-price-list" required class="w-full px-3 py-2 border border-slate-300 rounded-xl" placeholder="Giá Sỉ (-10%)">
+                </div>
+                <div class="flex gap-2.5 pt-2">
+                    <button type="button" onclick="closeCustomerModal()" class="flex-1 py-3 bg-slate-100 text-slate-700 font-semibold rounded-xl">Hủy</button>
+                    <button type="submit" class="flex-1 py-3 bg-indigo-600 text-white font-bold rounded-xl">Lưu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: HÓA ĐƠN MẪU CÓ THỂ IN ==================== -->
+    <div id="invoice-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-3">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-4 py-3 bg-slate-50 border-b flex justify-between items-center no-print">
+                <span class="font-bold text-slate-800"><i class="fa-solid fa-print mr-2 text-indigo-600"></i>Hóa đơn mẫu</span>
+                <button onclick="closeInvoiceModal()" class="text-slate-500"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div id="print-area" class="p-5 overflow-y-auto text-xs text-slate-800 bg-white">
+                <div class="text-center border-b border-dashed border-slate-300 pb-2.5 mb-2.5">
+                    <h2 class="font-bold text-base uppercase">HÓA ĐƠN BÁN HÀNG</h2>
+                    <p class="text-[11px] text-slate-500" id="inv-modal-id">#HD0001</p>
+                    <p class="text-[11px] text-slate-500" id="inv-modal-date"></p>
+                </div>
+                <div class="mb-2.5 border-b border-dashed border-slate-300 pb-2 space-y-0.5">
+                    <div>Khách hàng: <b id="inv-modal-customer">Khách lẻ</b></div>
+                    <div>Bảng giá: <b id="inv-modal-pricelist">Giá bảng</b></div>
+                </div>
+                <table class="w-full mb-2.5">
+                    <thead>
+                        <tr class="border-b border-slate-300">
+                            <th class="py-1 text-left">Món</th>
+                            <th class="py-1 text-center">SL</th>
+                            <th class="py-1 text-right">Thành tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inv-modal-items" class="divide-y divide-dashed divide-slate-200"></tbody>
+                </table>
+                <div class="border-t border-dashed border-slate-300 pt-2 space-y-1">
+                    <div class="flex justify-between"><span>Tổng tiền hàng:</span><span id="inv-modal-subtotal">0 ₫</span></div>
+                    <div class="flex justify-between"><span>Giảm giá:</span><span id="inv-modal-discount">0 ₫</span></div>
+                    <div class="flex justify-between font-bold text-sm pt-1 border-t"><span>KHÁCH CẦN TRẢ:</span><span id="inv-modal-total">0 ₫</span></div>
+                </div>
+            </div>
+            <div class="p-3 bg-slate-50 border-t flex gap-2 no-print">
+                <button onclick="closeInvoiceModal()" class="flex-1 py-2.5 bg-slate-200 rounded-xl font-semibold text-sm">Đóng</button>
+                <button onclick="window.print()" class="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl font-bold text-sm"><i class="fa-solid fa-print mr-1"></i>In hóa đơn</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function addDaysFromToday(days) {
+            const d = new Date();
+            d.setDate(d.getDate() + days);
+            return d.toISOString().split('T')[0];
+        }
+
+        const DEFAULT_PRODUCTS = [
+            { code: 'SP001', name: 'Sữa tươi tiệt trùng Vinamilk 1L', unit: 'hộp', cost: 28000, price: 35000, stock: 25, expiry: addDaysFromToday(120) },
+            { code: 'SP002', name: 'Bánh ChocoPie Orion hộp 12 cái', unit: 'hộp', cost: 42000, price: 55000, stock: 3, expiry: addDaysFromToday(90) },
+            { code: 'SP003', name: 'Sữa chua ăn TH True Milk (Lốc 4)', unit: 'hộp', cost: 22000, price: 29000, stock: 18, expiry: addDaysFromToday(25) },
+            { code: 'SP004', name: 'Gạo ST25 túi 5kg', unit: 'kg', cost: 115000, price: 145000, stock: 4, expiry: addDaysFromToday(40) },
+            { code: 'SP005', name: 'Khăn lau đa năng microfiber', unit: 'cái', cost: 12000, price: 20000, stock: 16, expiry: addDaysFromToday(300) }
+        ];
+
+        const DEFAULT_CUSTOMERS = [
+            { code: 'KH001', name: 'Tạp hóa Cô Ba', priceListName: 'Giá Sỉ (-10%)', discountPercent: -10 },
+            { code: 'KH002', name: 'Đại lý Minh Phát', priceListName: 'Giá Đại Lý (-15%)', discountPercent: -15 },
+            { code: 'KH003', name: 'Anh Hoàng', priceListName: 'Giá VIP (-5%)', discountPercent: -5 }
+        ];
+
+        let products = JSON.parse(localStorage.getItem('pos_products')) || JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+        let customers = JSON.parse(localStorage.getItem('pos_customers')) || JSON.parse(JSON.stringify(DEFAULT_CUSTOMERS));
+        let orders = JSON.parse(localStorage.getItem('pos_orders')) || [];
+        let cart = [];
+        let selectedCustomer = null;
+        let currentTab = 'pos';
+
+        function saveData() {
+            localStorage.setItem('pos_products', JSON.stringify(products));
+            localStorage.setItem('pos_customers', JSON.stringify(customers));
+            localStorage.setItem('pos_orders', JSON.stringify(orders));
+            updateDashboardStats();
+        }
+
+        function resetDemoData() {
+            if (confirm('Khôi phục 5 sản phẩm mẫu và xóa toàn bộ lịch sử đơn hàng hiện tại?')) {
+                products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+                customers = JSON.parse(JSON.stringify(DEFAULT_CUSTOMERS));
+                orders = [];
+                cart = [];
+                selectedCustomer = null;
+                saveData();
+                renderAll();
+                switchTab('pos');
+            }
+        }
+
+        function exportBackupJSON() {
+            const payload = { exportedAt: new Date().toISOString(), products, customers, orders };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `pos-backup-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const data = JSON.parse(reader.result);
+                    if (!Array.isArray(data.products) || !Array.isArray(data.orders)) {
+                        return alert('File sao lưu không đúng định dạng.');
+                    }
+                    products = data.products;
+                    customers = Array.isArray(data.customers) ? data.customers : JSON.parse(JSON.stringify(DEFAULT_CUSTOMERS));
+                    orders = data.orders;
+                    cart = [];
+                    selectedCustomer = null;
+                    saveData();
+                    renderAll();
+                    alert('Đã khôi phục dữ liệu thành công.');
+                } catch {
+                    alert('Không thể đọc file JSON.');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        const formatVND = n => new Intl.NumberFormat('vi-VN').format(Math.round(n)) + ' ₫';
+
+        // Số ngày còn lại tính từ ngày hiện tại đến hạn sử dụng
+        function getDaysUntilExpiry(expiryDateStr) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const exp = new Date(expiryDateStr);
+            exp.setHours(0, 0, 0, 0);
+            return Math.ceil((exp - today) / 86400000);
+        }
+
+        function getEffectivePrice(basePrice) {
+            if (!selectedCustomer) return basePrice;
+            return Math.round((basePrice * (1 + selectedCustomer.discountPercent / 100)) / 100) * 100;
+        }
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(`section-${tab}`).classList.remove('hidden');
+
+            document.querySelectorAll('.bottom-nav-btn').forEach(btn => {
+                btn.classList.remove('text-indigo-600', 'font-semibold');
+                btn.classList.add('text-slate-500', 'font-medium');
+            });
+            const active = document.getElementById(`nav-${tab}`);
+            active.classList.add('text-indigo-600', 'font-semibold');
+            active.classList.remove('text-slate-500', 'font-medium');
+
+            const titles = { pos: 'Bán hàng', inventory: 'Kho hàng', customers: 'Khách & Bảng giá', reports: 'Lịch sử' };
+            const priceText = selectedCustomer ? selectedCustomer.priceListName : 'Giá bảng';
+            document.getElementById('header-subtitle').textContent = `${titles[tab]} • ${priceText}`;
+            document.getElementById('floating-cart-bar').classList.toggle('hidden', tab !== 'pos');
+        }
+
+        function updateDashboardStats() {
+            const today = new Date().toISOString().split('T')[0];
+            const todayOrders = orders.filter(o => o.dateIso === today);
+            document.getElementById('stat-revenue').textContent = formatVND(todayOrders.reduce((s, o) => s + o.total, 0));
+            document.getElementById('stat-profit').textContent = formatVND(todayOrders.reduce((s, o) => s + o.profit, 0));
+            document.getElementById('stat-orders').textContent = `${todayOrders.length} đơn`;
+        }
+
+        function openCustomerSheet() {
+            document.getElementById('sheet-customer-search').value = '';
+            renderCustomerSheetList();
+            document.getElementById('customer-sheet').classList.remove('hidden');
+        }
+        function closeCustomerSheet() { document.getElementById('customer-sheet').classList.add('hidden'); }
+
+        function renderCustomerSheetList() {
+            const kw = document.getElementById('sheet-customer-search').value.toLowerCase().trim();
+            const el = document.getElementById('sheet-customer-list');
+            const isDefaultActive = !selectedCustomer;
+            let html = `
+                <button onclick="selectCustomer(null)" class="w-full text-left p-3 rounded-2xl border ${isDefaultActive ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200 bg-white'} flex items-center justify-between">
+                    <div>
+                        <div class="font-bold text-sm text-slate-900">Khách lẻ (Mặc định)</div>
+                        <div class="text-xs text-slate-500">Áp dụng: Giá bảng</div>
+                    </div>
+                    ${isDefaultActive ? '<i class="fa-solid fa-circle-check text-indigo-600"></i>' : ''}
+                </button>
+            `;
+            customers
+                .filter(c => c.name.toLowerCase().includes(kw) || c.code.toLowerCase().includes(kw))
+                .forEach(c => {
+                    const active = selectedCustomer && selectedCustomer.code === c.code;
+                    html += `
+                        <button onclick="selectCustomerByCode('${c.code}')" class="w-full text-left p-3 rounded-2xl border ${active ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200 bg-white'} flex items-center justify-between">
+                            <div>
+                                <div class="font-bold text-sm text-slate-900">${c.code} • ${c.name}</div>
+                                <div class="text-xs text-emerald-700 font-medium">${c.priceListName}</div>
+                            </div>
+                            ${active ? '<i class="fa-solid fa-circle-check text-indigo-600"></i>' : ''}
+                        </button>
+                    `;
+                });
+            el.innerHTML = html;
+        }
+
+        function selectCustomerByCode(code) {
+            selectCustomer(customers.find(c => c.code === code) || null);
+        }
+
+        function selectCustomer(cust) {
+            selectedCustomer = cust;
+            const label = cust ? cust.priceListName : 'Giá bảng';
+            document.getElementById('header-price-pill').textContent = label;
+            document.getElementById('sheet-customer-info').textContent = cust ? `${cust.name} • ${cust.priceListName}` : 'Khách lẻ • Giá bảng (Mặc định)';
+            switchTab(currentTab);
+            closeCustomerSheet();
+            renderPosProducts();
+            renderCart();
+        }
+
+        function renderPosProducts() {
+            const kw = document.getElementById('pos-search-product').value.toLowerCase().trim();
+            const grid = document.getElementById('pos-product-grid');
+            const list = products.filter(p => p.code.toLowerCase().includes(kw) || p.name.toLowerCase().includes(kw));
+
+            grid.innerHTML = list.map(p => {
+                const eff = getEffectivePrice(p.price);
+                const days = getDaysUntilExpiry(p.expiry);
+                const lowStock = p.stock < 5;
+                const nearExp = days < 60;
+                const inCart = cart.find(i => i.code === p.code);
+                return `
+                    <div onclick="${p.stock > 0 ? `addToCart('${p.code}')` : ''}"
+                        class="bg-white rounded-2xl p-3.5 border ${p.stock <= 0 ? 'opacity-50' : 'active:scale-[0.99] cursor-pointer'} border-slate-200/90 shadow-xs flex items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                                <span class="text-[11px] font-mono font-bold text-slate-500">${p.code}</span>
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${lowStock ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'}">Kho ${p.stock} ${p.unit}</span>
+                                ${nearExp ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">Date ${days < 0 ? 'hết' : days + 'n'}</span>` : ''}
+                            </div>
+                            <div class="font-bold text-sm text-slate-900 leading-snug">${p.name}</div>
+                            <div class="mt-1.5 flex items-baseline gap-2">
+                                <span class="font-extrabold text-base text-indigo-700">${formatVND(eff)}</span>
+                                ${selectedCustomer && eff !== p.price ? `<span class="text-xs text-slate-400 line-through">${formatVND(p.price)}</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="w-11 h-11 rounded-2xl ${inCart ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-600'} flex items-center justify-center font-extrabold text-base shrink-0">
+                            ${inCart ? inCart.qty : '<i class="fa-solid fa-plus"></i>'}
+                        </div>
+                    </div>
+                `;
+            }).join('') || `<div class="col-span-full text-center py-10 text-slate-400 text-sm">Không có sản phẩm phù hợp</div>`;
+        }
+
+        function addToCart(code) {
+            const p = products.find(x => x.code === code);
+            if (!p || p.stock <= 0) return;
+            const item = cart.find(x => x.code === code);
+            if (item) {
+                if (item.qty + 1 > p.stock) return alert(`Chỉ còn ${p.stock} ${p.unit}`);
+                item.qty++;
+            } else {
+                cart.push({ code, qty: 1 });
+            }
+            renderPosProducts();
+            renderCart();
+        }
+
+        function updateCartQty(code, delta) {
+            const p = products.find(x => x.code === code);
+            const item = cart.find(x => x.code === code);
+            if (!item) return;
+            const next = item.qty + delta;
+            if (next <= 0) cart = cart.filter(x => x.code !== code);
+            else if (next > p.stock) return alert(`Chỉ còn ${p.stock} ${p.unit}`);
+            else item.qty = next;
+            renderPosProducts();
+            renderCart();
+        }
+
+        function openCartSheet() { document.getElementById('cart-sheet').classList.remove('hidden'); }
+        function closeCartSheet() { document.getElementById('cart-sheet').classList.add('hidden'); }
+
+        function renderCart() {
+            const el = document.getElementById('pos-cart-items');
+            if (!cart.length) {
+                el.innerHTML = `<div class="py-10 text-center text-slate-400 text-sm">Chưa có sản phẩm nào trong giỏ</div>`;
+            } else {
+                el.innerHTML = cart.map(item => {
+                    const p = products.find(x => x.code === item.code);
+                    if (!p) return '';
+                    const price = getEffectivePrice(p.price);
+                    return `
+                        <div class="py-3 flex items-center justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                                <div class="font-semibold text-sm text-slate-900 truncate">${p.name}</div>
+                                <div class="text-xs text-slate-500">${formatVND(price)} / ${p.unit}</div>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button onclick="updateCartQty('${p.code}', -1)" class="w-9 h-9 rounded-xl bg-slate-100 font-bold text-lg">-</button>
+                                <span class="w-7 text-center font-bold text-sm">${item.qty}</span>
+                                <button onclick="updateCartQty('${p.code}', 1)" class="w-9 h-9 rounded-xl bg-slate-100 font-bold text-lg">+</button>
+                            </div>
+                            <div class="w-20 text-right font-bold text-sm text-indigo-700">${formatVND(price * item.qty)}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            updateCartTotals();
+        }
+
+        function updateCartTotals() {
+            let subtotal = 0, count = 0;
+            cart.forEach(item => {
+                const p = products.find(x => x.code === item.code);
+                if (p) { subtotal += getEffectivePrice(p.price) * item.qty; count += item.qty; }
+            });
+            const discount = Number(document.getElementById('cart-discount').value) || 0;
+            const total = Math.max(0, subtotal - discount);
+
+            document.getElementById('cart-subtotal').textContent = formatVND(subtotal);
+            document.getElementById('cart-total').textContent = formatVND(total);
+            document.getElementById('cart-bar-total').textContent = formatVND(total);
+            document.getElementById('cart-badge-count').textContent = count;
+            document.getElementById('cart-bar-customer').textContent = selectedCustomer ? `${selectedCustomer.name} • ${selectedCustomer.priceListName}` : 'Khách lẻ • Giá bảng';
+        }
+
+        function checkout() {
+            if (!cart.length) return alert('Giỏ hàng đang trống!');
+            let subtotal = 0, costTotal = 0;
+            const items = [];
+            for (const item of cart) {
+                const p = products.find(x => x.code === item.code);
+                if (!p || p.stock < item.qty) return alert(`Không đủ tồn kho: ${item.code}`);
+                const price = getEffectivePrice(p.price);
+                subtotal += price * item.qty;
+                costTotal += p.cost * item.qty;
+                items.push({ code: p.code, name: p.name, unit: p.unit, qty: item.qty, price, cost: p.cost });
+            }
+            const discount = Number(document.getElementById('cart-discount').value) || 0;
+            const total = Math.max(0, subtotal - discount);
+            items.forEach(i => { const p = products.find(x => x.code === i.code); p.stock -= i.qty; });
+
+            const now = new Date();
+            const order = {
+                id: 'HD' + String(orders.length + 1).padStart(4, '0'),
+                dateIso: now.toISOString().split('T')[0],
+                timeStr: now.toLocaleString('vi-VN'),
+                customerName: selectedCustomer ? `${selectedCustomer.code} - ${selectedCustomer.name}` : 'Khách lẻ',
+                priceListName: selectedCustomer ? selectedCustomer.priceListName : 'Giá bảng',
+                items, subtotal, discount, total, profit: total - costTotal
+            };
+            orders.unshift(order);
+            cart = [];
+            document.getElementById('cart-discount').value = 0;
+            saveData();
+            closeCartSheet();
+            renderAll();
+            showInvoiceModal(order);
+        }
+
+        function renderInventory() {
+            const kw = document.getElementById('inv-search').value.toLowerCase().trim();
+            const list = products.filter(p => p.code.toLowerCase().includes(kw) || p.name.toLowerCase().includes(kw));
+
+            document.getElementById('inventory-mobile-list').innerHTML = list.map(p => {
+                const idx = products.findIndex(x => x.code === p.code);
+                const days = getDaysUntilExpiry(p.expiry);
+                const lowStock = p.stock < 5, nearExp = days < 60;
+                return `
+                    <div class="bg-white rounded-2xl p-3.5 border ${lowStock || nearExp ? 'border-red-300 bg-red-50/40' : 'border-slate-200'} shadow-xs">
+                        <div class="flex justify-between items-start gap-2">
+                            <div>
+                                <span class="text-xs font-mono font-bold text-indigo-700">${p.code}</span>
+                                <h3 class="font-bold text-sm text-slate-900">${p.name}</h3>
+                            </div>
+                            <div class="flex gap-1">
+                                <button onclick="openProductModal(${idx})" class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600"><i class="fa-solid fa-pen"></i></button>
+                                <button onclick="deleteProduct(${idx})" class="w-9 h-9 rounded-xl bg-red-50 text-red-600"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 mt-2.5 text-xs">
+                            <div class="bg-slate-50 rounded-xl p-2">Nhập: <b>${formatVND(p.cost)}</b> • Bán: <b>${formatVND(p.price)}</b></div>
+                            <div class="rounded-xl p-2 ${lowStock ? 'bg-red-100 text-red-700 font-bold' : 'bg-slate-50'}">Tồn: ${p.stock} ${p.unit}</div>
+                        </div>
+                        <div class="mt-2 text-xs ${nearExp ? 'text-red-700 font-bold' : 'text-slate-500'}">
+                            ${nearExp ? '<i class="fa-solid fa-triangle-exclamation mr-1"></i>' : ''}Date: ${p.expiry} (${days < 0 ? 'Đã hết hạn' : `còn ${days} ngày`})
+                        </div>
+                    </div>
+                `;
+            }).join('') || `<div class="text-center py-8 text-slate-400 text-sm">Không có sản phẩm</div>`;
+
+            document.getElementById('inventory-table-body').innerHTML = list.map(p => {
+                const idx = products.findIndex(x => x.code === p.code);
+                const days = getDaysUntilExpiry(p.expiry);
+                const lowStock = p.stock < 5, nearExp = days < 60;
+                return `
+                    <tr class="${lowStock || nearExp ? 'bg-red-50/40' : ''}">
+                        <td class="px-4 py-3 font-mono font-bold text-indigo-700">${p.code}</td>
+                        <td class="px-4 py-3 font-medium">${p.name}</td>
+                        <td class="px-4 py-3">${p.unit}</td>
+                        <td class="px-4 py-3 text-right">${formatVND(p.cost)}</td>
+                        <td class="px-4 py-3 text-right font-semibold">${formatVND(p.price)}</td>
+                        <td class="px-4 py-3 text-center ${lowStock ? 'text-red-700 font-bold' : ''}">${p.stock}</td>
+                        <td class="px-4 py-3 text-center ${nearExp ? 'text-red-700 font-bold' : ''}">${p.expiry} (${days < 0 ? 'hết' : days + 'n'})</td>
+                        <td class="px-4 py-3 text-center whitespace-nowrap">
+                            <button onclick="openProductModal(${idx})" class="p-1.5 text-blue-600"><i class="fa-solid fa-pen"></i></button>
+                            <button onclick="deleteProduct(${idx})" class="p-1.5 text-red-600"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openProductModal(index = null) {
+            document.getElementById('product-form').reset();
+            document.getElementById('prod-edit-index').value = index ?? '';
+            document.getElementById('product-modal-title').textContent = index !== null ? 'Sửa sản phẩm' : 'Thêm sản phẩm';
+            if (index !== null) {
+                const p = products[index];
+                document.getElementById('prod-code').value = p.code;
+                document.getElementById('prod-name').value = p.name;
+                document.getElementById('prod-unit').value = p.unit;
+                document.getElementById('prod-cost').value = p.cost;
+                document.getElementById('prod-price').value = p.price;
+                document.getElementById('prod-stock').value = p.stock;
+                document.getElementById('prod-expiry').value = p.expiry;
+            }
+            document.getElementById('product-modal').classList.remove('hidden');
+        }
+        function closeProductModal() { document.getElementById('product-modal').classList.add('hidden'); }
+
+        function saveProduct(e) {
+            e.preventDefault();
+            const idx = document.getElementById('prod-edit-index').value;
+            const prod = {
+                code: document.getElementById('prod-code').value.trim().toUpperCase(),
+                name: document.getElementById('prod-name').value.trim(),
+                unit: document.getElementById('prod-unit').value.trim(),
+                cost: Number(document.getElementById('prod-cost').value),
+                price: Number(document.getElementById('prod-price').value),
+                stock: Number(document.getElementById('prod-stock').value),
+                expiry: document.getElementById('prod-expiry').value
+            };
+            if (idx === '') {
+                if (products.some(x => x.code === prod.code)) return alert('Mã SP đã tồn tại');
+                products.push(prod);
+            } else products[Number(idx)] = prod;
+            saveData(); closeProductModal(); renderAll();
+        }
+
+        function deleteProduct(idx) {
+            if (confirm(`Xóa "${products[idx].name}"?`)) { products.splice(idx, 1); saveData(); renderAll(); }
+        }
+
+        function renderCustomers() {
+            document.getElementById('customer-list').innerHTML = customers.map((c, i) => `
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-xs font-mono font-bold text-indigo-700">${c.code}</div>
+                        <div class="font-bold text-sm text-slate-900">${c.name}</div>
+                        <div class="text-xs text-emerald-700 font-semibold mt-0.5">${c.priceListName} (${c.discountPercent > 0 ? '+' : ''}${c.discountPercent}%)</div>
+                    </div>
+                    <button onclick="deleteCustomer(${i})" class="w-9 h-9 rounded-xl bg-red-50 text-red-600"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            `).join('');
+        }
+        function openCustomerModal() { document.getElementById('customer-form').reset(); document.getElementById('customer-modal').classList.remove('hidden'); }
+        function closeCustomerModal() { document.getElementById('customer-modal').classList.add('hidden'); }
+        function saveCustomer(e) {
+            e.preventDefault();
+            customers.push({
+                code: document.getElementById('cust-code').value.trim().toUpperCase(),
+                name: document.getElementById('cust-name').value.trim(),
+                priceListName: document.getElementById('cust-price-list').value.trim(),
+                discountPercent: Number(document.getElementById('cust-discount-percent').value)
+            });
+            saveData(); closeCustomerModal(); renderCustomers();
+        }
+        function deleteCustomer(i) {
+            if (confirm('Xóa khách hàng này?')) {
+                if (selectedCustomer && selectedCustomer.code === customers[i].code) selectCustomer(null);
+                customers.splice(i, 1); saveData(); renderCustomers();
+            }
+        }
+
+        function renderOrders() {
+            const el = document.getElementById('orders-list');
+            el.innerHTML = orders.map((o, i) => `
+                <div onclick="showInvoiceModal(orders[${i}])" class="bg-white rounded-2xl p-3.5 border border-slate-200 active:bg-slate-50 cursor-pointer flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono font-bold text-sm text-indigo-700">#${o.id}</span>
+                            <span class="text-[11px] text-slate-400">${o.timeStr}</span>
+                        </div>
+                        <div class="text-sm font-semibold text-slate-900 truncate">${o.customerName}</div>
+                        <div class="text-xs text-emerald-600 font-medium">Lãi: ${formatVND(o.profit)} • ${o.priceListName}</div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="font-extrabold text-base text-slate-900">${formatVND(o.total)}</div>
+                        <div class="text-[11px] text-indigo-600 font-semibold">Xem & In</div>
+                    </div>
+                </div>
+            `).join('') || `<div class="text-center py-8 text-slate-400 text-sm">Chưa có đơn hàng nào</div>`;
+        }
+
+        function showInvoiceModal(order) {
+            document.getElementById('inv-modal-id').textContent = `#${order.id}`;
+            document.getElementById('inv-modal-date').textContent = order.timeStr;
+            document.getElementById('inv-modal-customer').textContent = order.customerName;
+            document.getElementById('inv-modal-pricelist').textContent = order.priceListName;
+            document.getElementById('inv-modal-items').innerHTML = order.items.map(i => `
+                <tr><td class="py-1">${i.name}</td><td class="py-1 text-center">${i.qty}</td><td class="py-1 text-right">${formatVND(i.price * i.qty)}</td></tr>
+            `).join('');
+            document.getElementById('inv-modal-subtotal').textContent = formatVND(order.subtotal);
+            document.getElementById('inv-modal-discount').textContent = '-' + formatVND(order.discount);
+            document.getElementById('inv-modal-total').textContent = formatVND(order.total);
+            document.getElementById('invoice-modal').classList.remove('hidden');
+        }
+        function closeInvoiceModal() { document.getElementById('invoice-modal').classList.add('hidden'); }
+
+        function renderAll() {
+            updateDashboardStats();
+            renderPosProducts();
+            renderCart();
+            renderInventory();
+            renderCustomers();
+            renderOrders();
+        }
+
+        window.onload = () => { renderAll(); switchTab('pos'); };
+    </script>
+</body>
+</html>
